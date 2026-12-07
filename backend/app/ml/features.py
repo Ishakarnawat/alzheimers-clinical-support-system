@@ -25,6 +25,29 @@ FEATURE_NAMES: List[str] = [
 
 STAGES = ["normal", "mci", "mild", "moderate", "severe"]
 
+MRI_CLASSES = [
+    "Non Demented",
+    "Very Mild Demented",
+    "Mild Demented",
+    "Moderate Demented"
+]
+
+# Authoritative clinical cross-walk mapping between 4-class MRI scan taxonomy and 5-class clinical staging
+MRI_TO_CLINICAL_MAP = {
+    "Non Demented": "normal",
+    "Very Mild Demented": "mci",
+    "Mild Demented": "mild",
+    "Moderate Demented": "moderate"
+}
+
+CLINICAL_TO_DISPLAY = {
+    "normal": "Cognitively Normal",
+    "mci": "Mild Cognitive Impairment (MCI)",
+    "mild": "Mild Dementia",
+    "moderate": "Moderate Dementia",
+    "severe": "Severe Dementia"
+}
+
 
 def _gender_code(gender: str) -> int:
     g = (gender or "").strip().lower()

@@ -24,6 +24,8 @@ class User(Base):
     full_name = Column(String(128), nullable=False, default="")
     hashed_password = Column(String(256), nullable=False)
     role = Column(Enum(Role), nullable=False, default=Role.staff)
+    doctor_id = Column(String(64), nullable=True, default="")
+    department = Column(String(128), nullable=True, default="Neurology")
     created_at = Column(DateTime(timezone=True), default=_now)
 
 
@@ -88,6 +90,12 @@ class Assessment(Base):
     explainable_ai = Column(JSON, default=dict)
     recommendations = Column(JSON, default=list)
     mri_heatmap_url = Column(String(512), default="")
+
+    # Clinician Review & Decision Support
+    doctor_notes = Column(Text, default="")
+    review_status = Column(String(32), default="pending")  # pending, reviewed, confirmed
+    reviewed_by = Column(String(64), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
 
     patient = relationship("Patient", back_populates="assessments")
     mri_scan = relationship("MRIScan", back_populates="assessments")

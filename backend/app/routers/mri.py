@@ -41,9 +41,14 @@ async def upload_and_analyze_mri(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Image processing error: {str(e)}")
 
-    # 2. Generate SHAP / Grad-CAM visual brain heatmap
+    # 2. Generate genuine Grad-CAM visual brain heatmap
     orig_url, heatmap_url, orig_path, heatmap_path = generate_mri_heatmap(
-        res["image_np"], res["predicted_stage"], HEATMAP_DIR
+        img_np=res["image_np"],
+        predicted_stage=res["predicted_stage"],
+        static_dir=HEATMAP_DIR,
+        model=res.get("model"),
+        tensor_img=res.get("tensor_img"),
+        target_class_idx=res.get("top_idx")
     )
 
     # 3. Create DB Record
@@ -116,7 +121,12 @@ def analyze_sample_mri(
 
     res = predict_mri_scan(file_bytes, filename)
     orig_url, heatmap_url, orig_path, heatmap_path = generate_mri_heatmap(
-        res["image_np"], res["predicted_stage"], HEATMAP_DIR
+        img_np=res["image_np"],
+        predicted_stage=res["predicted_stage"],
+        static_dir=HEATMAP_DIR,
+        model=res.get("model"),
+        tensor_img=res.get("tensor_img"),
+        target_class_idx=res.get("top_idx")
     )
 
     mri_scan = models.MRIScan(

@@ -63,7 +63,7 @@ CREATE TABLE users (
 
 ## 4. Acceptance & Verification Criteria
 
-- [ ] Doctor can successfully log in with valid credentials and receive a valid JWT token.
-- [ ] Invalid credentials trigger a clear error notification on the UI.
-- [ ] Protected routes redirect unauthenticated users back to `/login`.
-- [ ] Doctor Dashboard displays real-time patient statistics and recent patient list from backend.
+- [x] Doctor can successfully log in with valid credentials and receive a valid JWT token.
+- [x] Invalid credentials trigger a clear error notification on the UI.
+- [x] Protected routes redirect unauthenticated users back to `/login`.
+- [x] Doctor Dashboard displays real-time patient statistics and recent patient list from backend.

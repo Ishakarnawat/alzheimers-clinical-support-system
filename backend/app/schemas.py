@@ -7,10 +7,21 @@ class Token(BaseModel):
     token_type: str = "bearer"
     role: str
     username: str
+    full_name: str = ""
+    doctor_id: str = ""
+    department: str = "Neurology"
 
 
 class LoginRequest(BaseModel):
     username: str
+    password: str
+
+
+class DoctorRegisterRequest(BaseModel):
+    full_name: str
+    username: str
+    doctor_id: Optional[str] = ""
+    department: Optional[str] = "Neurology"
     password: str
 
 
@@ -19,6 +30,8 @@ class UserCreate(BaseModel):
     full_name: str = ""
     password: str
     role: str = "staff"
+    doctor_id: str = ""
+    department: str = "Neurology"
 
 
 class UserOut(BaseModel):
@@ -26,6 +39,8 @@ class UserOut(BaseModel):
     username: str
     full_name: str
     role: str
+    doctor_id: Optional[str] = ""
+    department: Optional[str] = ""
 
     class Config:
         from_attributes = True
@@ -96,9 +111,18 @@ class AssessmentOut(BaseModel):
     explainable_ai: Optional[Dict[str, Any]] = None
     recommendations: List[str]
     mri_heatmap_url: Optional[str] = ""
+    doctor_notes: Optional[str] = ""
+    review_status: Optional[str] = "pending"
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[Any] = None
 
     class Config:
         from_attributes = True
+
+
+class AssessmentReviewRequest(BaseModel):
+    doctor_notes: str
+    review_status: str = "reviewed"  # reviewed | confirmed
 
 
 class AssessmentSubmitRequest(AssessmentCreate):
@@ -111,5 +135,15 @@ class AssessmentSubmitResponse(BaseModel):
     clinical_score: Dict[str, Any]
     mri_prediction: Dict[str, Any]
     explainable_ai: Dict[str, Any]
+
+
+class DashboardStatsOut(BaseModel):
+    total_patients: int
+    high_risk_count: int
+    mci_count: int
+    normal_count: int
+    pending_reviews: int
+    recent_patients: List[Dict[str, Any]]
+    system_status: Dict[str, Any]
 
 

@@ -159,28 +159,45 @@ def explain_assessment(
         })
 
     # Anatomical regional atrophy metrics
-    atrophy_base = features.get("mri_atrophy", 0.3)
+    # Only reported if genuine 3D structural MRI segmentation exists; otherwise report image atrophy index
+    atrophy_base = features.get("mri_atrophy", 0.0)
+    has_mri = False
     if mri_scan and getattr(mri_scan, "mri_atrophy", None):
         atrophy_base = mri_scan.mri_atrophy
+        has_mri = True
 
-    regional_atrophy = {
-        "hippocampus": round(float(np.clip(atrophy_base * 1.15, 0.05, 0.96)), 2),
-        "lateral_ventricles": round(float(np.clip(atrophy_base * 1.05 + 0.05, 0.08, 0.95)), 2),
-        "temporal_cortex": round(float(np.clip(atrophy_base * 0.95, 0.05, 0.92)), 2),
-        "frontal_cortex": round(float(np.clip(atrophy_base * 0.75, 0.04, 0.85)), 2),
+    # Do not fabricate regional percentages (hippocampus, ventricles, cortex) without genuine segmentation
+    structural_metrics = {
+        "mri_attached": has_mri,
+        "volumetric_atrophy_index": round(float(atrophy_base), 2) if has_mri else None,
+        "segmentation_status": "Available via Grad-CAM Attention Map" if has_mri else "No Scan Attached"
     }
 
-    # Clinical reasoning narrative synthesis
-    mmse_val = features.get("mmse_score", 24)
-    adl_val = features.get("adl_score", 20)
-    top_3_drivers = [c["label"] for c in contributions[:3]]
+    # Clinical reasoning narrative synthesis - strictly derived from verified inputs
+    mmse_val = features.get("mmse_score", 0)
+    moca_val = features.get("moca_score", 0)
+    adl_val = features.get("adl_score", 0)
+    top_3_drivers = [c["label"] for c in contributions[:3]] if contributions else ["Cognitive Scores"]
+
+    if has_mri:
+        mri_context = (
+            f"Corroborating brain MRI scan (#{mri_scan.id}) demonstrates an image-derived atrophy ratio of "
+            f"{atrophy_base:.2f} with model attention visualized via Grad-CAM."
+        )
+    else:
+        mri_context = (
+            "No brain MRI scan was linked to this assessment. Classification is based exclusively on "
+            "clinical cognitive testing and functional impairment scores."
+        )
 
     reasoning = (
-        f"The model classified this assessment as '{stage.upper()}' based on integrated multimodal evidence. "
-        f"The primary diagnostic drivers are {', '.join(top_3_drivers)}. "
-        f"Patient scored {int(mmse_val)}/30 on MMSE ({calculate_mmse_risk(mmse_val)}), "
-        f"with functional daily living deficit of {int(adl_val)}/100 and structural brain atrophy index of {atrophy_base:.2f}. "
-        f"Bilateral medial temporal lobe and hippocampal atrophy indicators strongly corroborate the clinical cognitive scores."
+        f"The CDSS model classified this assessment as '{stage.upper()}'. "
+        f"The primary feature attributions identified via SHAP are {', '.join(top_3_drivers)}. "
+        f"The patient scored {int(mmse_val)}/30 on MMSE ({calculate_mmse_risk(mmse_val)}), "
+        f"{int(moca_val)}/30 on MoCA, and functional dependence score of {int(adl_val)}/100. "
+        f"{mri_context} "
+        f"Note: This algorithmic assessment is clinical decision support, not an autonomous diagnosis. "
+        f"A qualified physician must evaluate the patient comprehensively."
     )
 
     heatmap_url = getattr(assessment, "mri_heatmap_url", "")
@@ -196,6 +213,9 @@ def explain_assessment(
         "composite_risk_index": composite_idx,
         "mmse_risk": mmse_risk_str,
         "clinical_reasoning": reasoning,
-        "regional_atrophy": regional_atrophy,
+        "structural_metrics": structural_metrics,
+        "regional_atrophy": None,  # Explicitly None to prevent rendering fabricated percentages
         "model_confidence": round(float(probabilities.get(stage, 0.5) * 100.0), 1),
     }
+
+

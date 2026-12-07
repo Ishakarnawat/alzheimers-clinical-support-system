@@ -90,14 +90,14 @@ The Alzheimer's CDSS is an end-to-end medical AI platform that integrates clinic
 ---
 
 ## 2. Project Implementation Phases
-
-| Phase | Phase Name | Core Flowchart Nodes | Key Deliverables |
-| :--- | :--- | :--- | :--- |
-| **Phase 1** | **Authentication & Doctor Portal** | Doctor Login, Authentication, Doctor Dashboard | JWT Auth, Security, Doctor Dashboard, Patient Quick Search |
-| **Phase 2** | **Patient Management & Clinical Assessment** | Add/Select Patient, Medical History, Enter Assessment Data | Patient CRUD, MMSE, ADL/IADL Clinical Scoring forms |
-| **Phase 3** | **MRI Processing & Deep Learning Staging** | Upload MRI (DICOM/JPG/PNG), Preprocessing, DL Model | MRI Upload pipeline, Resize/Normalize, ResNet/EfficientNet classifier |
-| **Phase 4** | **Feature Engineering & Explainable AI (SHAP)** | Submit Assessment + MRI, Clinical Scoring, Feature Engineering, SHAP Heatmap | Integrated Feature Vector, SHAP attribution, Brain Heatmap Visualizer |
-| **Phase 5** | **Recommendation Engine, PDF Report & Audit** | Care Plan Engine, Generate PDF Report, DB Persistence, View History | Automated Care Recommendations, PDF Export, History Log, DB Storage |
+ 
+| Phase | Phase Name | Core Flowchart Nodes | Key Deliverables | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| **Phase 1** | **Authentication & Doctor Portal** | Doctor Login, Authentication, Doctor Dashboard | JWT Auth, Security, Doctor Dashboard, Patient Quick Search | Completed |
+| **Phase 2** | **Patient Management & Clinical Assessment** | Add/Select Patient, Medical History, Enter Assessment Data | Patient CRUD, MMSE, ADL/IADL Clinical Scoring forms | Completed |
+| **Phase 3** | **MRI Processing & Deep Learning Staging** | Upload MRI (DICOM/JPG/PNG), Preprocessing, DL Model | MRI Upload pipeline, Resize/Normalize, ResNet/EfficientNet classifier | Completed |
+| **Phase 4** | **Feature Engineering & Explainable AI (SHAP)** | Submit Assessment + MRI, Clinical Scoring, Feature Engineering, SHAP Heatmap | Integrated Feature Vector, SHAP attribution, Brain Heatmap Visualizer | Completed |
+| **Phase 5** | **Recommendation Engine, PDF Report & Audit** | Care Plan Engine, Generate PDF Report, DB Persistence, View History | Automated Care Recommendations, PDF Export, History Log, DB Storage | Completed |
 
 ---
 

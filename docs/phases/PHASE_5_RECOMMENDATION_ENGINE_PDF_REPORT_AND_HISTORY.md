@@ -65,7 +65,7 @@ CREATE TABLE clinical_reports (
 
 ## 4. Acceptance & Verification Criteria
 
-- [ ] Recommendation engine generates appropriate clinical care plans based on patient stage & MMSE scores.
-- [ ] PDF report generates without formatting errors and includes embedded SHAP heatmap graphics.
-- [ ] Generated PDF can be downloaded and opened in standard PDF viewers.
-- [ ] Patient history portal accurately lists previous assessments and score trends over time.
+- [x] Recommendation engine generates appropriate clinical care plans based on patient stage & MMSE scores.
+- [x] PDF report generates without formatting errors and includes embedded SHAP heatmap graphics.
+- [x] Generated PDF can be downloaded and opened in standard PDF viewers.
+- [x] Patient history portal accurately lists previous assessments and score trends over time.

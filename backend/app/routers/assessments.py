@@ -7,7 +7,7 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, get_current_user_flexible
 from .. import models, schemas
 from ..scoring import compute_scores
 from ..ml.features import build_multimodal_feature_vector
@@ -40,47 +40,33 @@ def _run_pipeline(patient, assessment, db: Session):
     features = build_multimodal_feature_vector(patient, assessment, mri_scan)
     stage, probabilities, importance = predict(features)
 
-    # Multimodal Fusion with PyTorch MRI Deep Learning model output if MRI scan attached
+    # Multimodal Fusion with PyTorch MRI Deep Learning model output if real MRI scan attached
     if mri_scan and mri_scan.stage_probabilities:
         mri_probs = mri_scan.stage_probabilities
+        # Map 4-class MRI probabilities to 5-class clinical staging
+        from ..ml.features import MRI_TO_CLINICAL_MAP
+        mapped_mri = {s: 0.0 for s in probabilities.keys()}
+        for mri_cls, prob in mri_probs.items():
+            clinical_key = MRI_TO_CLINICAL_MAP.get(mri_cls, "normal")
+            mapped_mri[clinical_key] = mapped_mri.get(clinical_key, 0.0) + float(prob)
+
+        # 60% Tabular Clinical Assessment + 40% Deep Learning Image Probability
         fused_probs = {}
         for s in probabilities.keys():
-            p_tab = probabilities.get(s, 0.0)
-            p_mri = mri_probs.get(s, 0.0)
-            fused_probs[s] = round(0.60 * p_tab + 0.40 * p_mri, 4)
+            fused_probs[s] = 0.60 * probabilities.get(s, 0.0) + 0.40 * mapped_mri.get(s, 0.0)
 
         tot = sum(fused_probs.values()) or 1.0
         fused_probs = {k: round(v / tot, 4) for k, v in fused_probs.items()}
         top_stage = max(fused_probs.items(), key=lambda kv: kv[1])[0]
         stage = top_stage
         probabilities = fused_probs
-        importance["mri_brain_scan_atrophy"] = 0.28
-        tot_imp = sum(importance.values())
-        importance = {k: round(v / tot_imp, 4) for k, v in importance.items()}
-        importance = dict(sorted(importance.items(), key=lambda kv: kv[1], reverse=True))
+        importance["mri_brain_scan_atrophy"] = 0.25
+        tot_imp = sum(importance.values()) or 1.0
+        importance = {k: round(v / tot_imp, 4) for k, v in sorted(importance.items(), key=lambda kv: kv[1], reverse=True)}
 
-    # If no MRI scan was attached, generate realistic brain MRI scan slice & SHAP heatmap
-    if not assessment.mri_heatmap_url:
-        try:
-            h, w = 224, 224
-            y, x = np.ogrid[:h, :w]
-            cx, cy = 112, 112
-            atrophy = float(assessment.mri_atrophy or 0.25)
-            brain_ellipse = (((x - cx) / 80.0) ** 2 + ((y - cy) / 95.0) ** 2) <= 1.0
-            dist_from_center = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
-            cortex = np.sin(dist_from_center / 6.0) * 0.12 + 0.55
-            mri_arr = np.where(brain_ellipse, cortex, 0.05)
-            ventricle_size = 12.0 + atrophy * 22.0
-            v1 = (((x - (cx - 15)) / (ventricle_size * 0.6)) ** 2 + ((y - cy) / ventricle_size) ** 2) <= 1.0
-            v2 = (((x - (cx + 15)) / (ventricle_size * 0.6)) ** 2 + ((y - cy) / ventricle_size) ** 2) <= 1.0
-            mri_arr[v1 | v2] = 0.10
-            mri_arr = np.clip(mri_arr, 0.0, 1.0).astype(np.float32)
-
-            static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "heatmaps")
-            orig_rel, heat_rel, _, _ = generate_mri_heatmap(mri_arr, stage, static_dir)
-            assessment.mri_heatmap_url = heat_rel
-        except Exception:
-            pass
+    # If no MRI scan was attached, keep mri_heatmap_url empty. Do not synthesize fake images.
+    if not mri_scan:
+        assessment.mri_heatmap_url = ""
 
     # Phase 4 Explainable AI (SHAP feature attribution & diagnostic reasoning)
     xai = explain_assessment(
@@ -108,7 +94,8 @@ def create_assessment(patient_id: int,
     patient = db.get(models.Patient, patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
-    assessment = models.Assessment(patient_id=patient_id, created_by=user.username,
+    doctor_signature = f"{user.full_name} ({user.doctor_id})" if user.doctor_id else (user.full_name or user.username)
+    assessment = models.Assessment(patient_id=patient_id, created_by=doctor_signature,
                                    **payload.model_dump())
     _run_pipeline(patient, assessment, db)
     db.add(assessment)
@@ -126,7 +113,8 @@ def submit_assessment_unified(payload: schemas.AssessmentSubmitRequest,
         raise HTTPException(status_code=404, detail="Patient not found")
     data = payload.model_dump()
     pid = data.pop("patient_id")
-    assessment = models.Assessment(patient_id=pid, created_by=user.username, **data)
+    doctor_signature = f"{user.full_name} ({user.doctor_id})" if user.doctor_id else (user.full_name or user.username)
+    assessment = models.Assessment(patient_id=pid, created_by=doctor_signature, **data)
     _run_pipeline(patient, assessment, db)
     db.add(assessment)
     db.commit()
@@ -167,14 +155,89 @@ def get_assessment(assessment_id: int,
     return a
 
 
+@router.patch("/assessments/{assessment_id}/review", response_model=schemas.AssessmentOut)
+def review_assessment(assessment_id: int,
+                      payload: schemas.AssessmentReviewRequest,
+                      db: Session = Depends(get_db),
+                      user: models.User = Depends(get_current_user)):
+    a = db.get(models.Assessment, assessment_id)
+    if not a:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    a.doctor_notes = payload.doctor_notes
+    a.review_status = payload.review_status
+    doctor_signature = f"{user.full_name} ({user.doctor_id})" if user.doctor_id else (user.full_name or user.username)
+    a.reviewed_by = doctor_signature
+    a.reviewed_at = models._now()
+    db.commit()
+    db.refresh(a)
+    return a
+
+
+@router.get("/patients/{patient_id}/history")
+def get_patient_history(patient_id: int,
+                        db: Session = Depends(get_db),
+                        _: models.User = Depends(get_current_user)):
+    patient = db.get(models.Patient, patient_id)
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    assessments = (db.query(models.Assessment)
+                   .filter(models.Assessment.patient_id == patient_id)
+                   .order_by(models.Assessment.created_at.asc()).all())
+
+    visits = []
+    for idx, a in enumerate(assessments, start=1):
+        visits.append({
+            "visit_number": idx,
+            "assessment_id": a.id,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+            "mmse_score": a.mmse_score,
+            "moca_score": a.moca_score,
+            "adl_score": a.adl_score,
+            "predicted_stage": a.predicted_stage,
+            "stage_probabilities": a.stage_probabilities or {},
+            "review_status": a.review_status,
+            "doctor_notes": a.doctor_notes,
+            "report_url": f"/api/assessments/{a.id}/report",
+            "mri_heatmap_url": a.mri_heatmap_url,
+        })
+
+    return {
+        "patient": {
+            "id": patient.id,
+            "full_name": patient.full_name,
+            "age": patient.age,
+            "gender": patient.gender,
+            "education_years": patient.education_years,
+            "medical_history": patient.medical_history,
+            "family_history": patient.family_history,
+        },
+        "total_assessments": len(assessments),
+        "visits": visits,
+        "score_progression": [
+            {
+                "visit": f"Visit #{v['visit_number']}",
+                "date": v["created_at"][:10] if v["created_at"] else "",
+                "mmse": v["mmse_score"],
+                "moca": v["moca_score"],
+                "adl": v["adl_score"],
+                "stage": v["predicted_stage"],
+            }
+            for v in visits
+        ],
+    }
+
+
 @router.get("/assessments/{assessment_id}/report")
+@router.get("/reports/pdf/{assessment_id}")
 def download_report(assessment_id: int,
                     db: Session = Depends(get_db),
-                    _: models.User = Depends(get_current_user)):
+                    _: models.User = Depends(get_current_user_flexible)):
     a = db.get(models.Assessment, assessment_id)
     if not a:
         raise HTTPException(status_code=404, detail="Assessment not found")
     patient = db.get(models.Patient, a.patient_id)
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
     pdf_bytes = generate_report(patient, a)
     return StreamingResponse(
         io.BytesIO(pdf_bytes),

@@ -117,14 +117,50 @@ def generate_report(patient, assessment) -> bytes:
         elems.append(Paragraph(reasoning, styles["Normal"]))
         elems.append(Spacer(1, 0.4 * cm))
 
-    elems.append(Paragraph("Recommendations & Care Plan", styles["Heading2"]))
+    # Clinician Review & Decision Support Section
+    elems.append(Paragraph("Clinician Review & Diagnostic Decision", styles["Heading2"]))
+    elems.append(Spacer(1, 0.2 * cm))
+    review_status_str = (getattr(assessment, "review_status", None) or "Pending Review").upper()
+    reviewed_by_str = getattr(assessment, "reviewed_by", None) or "Awaiting Doctor Sign-off"
+    reviewed_at_val = getattr(assessment, "reviewed_at", None)
+    reviewed_at_str = reviewed_at_val.strftime("%Y-%m-%d %H:%M UTC") if reviewed_at_val else "Not yet reviewed"
+    doctor_notes_str = getattr(assessment, "doctor_notes", None) or "No physician notes recorded."
+
+    review_data = [
+        ["Review Status", review_status_str],
+        ["Reviewing Clinician", reviewed_by_str],
+        ["Review Timestamp", reviewed_at_str],
+        ["Clinician Notes", doctor_notes_str],
+    ]
+    rt = Table(review_data, colWidths=[5 * cm, 10 * cm])
+    rt.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("BACKGROUND", (0, 0), (0, -1), colors.whitesmoke),
+        ("FONTNAME", (0, 0), (-1, -1), "Helvetica"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]))
+    elems.append(rt)
+    elems.append(Spacer(1, 0.4 * cm))
+
+    elems.append(Paragraph("Clinical Recommendations & Follow-Up Plan", styles["Heading2"]))
     for r in (assessment.recommendations or []):
         elems.append(Paragraph(f"- {r}", styles["Normal"]))
     elems.append(Spacer(1, 0.5 * cm))
 
+    disclaimer_style = ParagraphStyle(
+        "disc",
+        parent=styles["Normal"],
+        fontSize=8,
+        textColor=colors.dimgrey,
+        leading=10
+    )
     elems.append(Paragraph(
-        "<i>Educational/research use only. Not a medical device.</i>",
-        styles["Italic"]))
+        "<b>IMPORTANT CLINICAL LIMITATION NOTICE:</b> This system is a research and clinical decision-support prototype. "
+        "It does not prescribe medication, perform definitive diagnoses, or replace professional neurological judgment. "
+        "All model inferences, probabilities, and Grad-CAM visual attention overlays reflect algorithmic feature importance "
+        "and must be independently interpreted by a qualified medical professional.",
+        disclaimer_style
+    ))
 
     doc.build(elems)
     return buf.getvalue()

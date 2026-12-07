@@ -78,6 +78,6 @@ CREATE TABLE clinical_assessments (
 
 ## 4. Acceptance & Verification Criteria
 
-- [ ] New patient registration validates required fields and saves to database.
-- [ ] Patient search allows searching by name or ID.
-- [ ] MMSE and ADL scores calculate correctly and enforce valid clinical bounds.
+- [x] New patient registration validates required fields and saves to database.
+- [x] Patient search allows searching by name or ID.
+- [x] MMSE and ADL scores calculate correctly and enforce valid clinical bounds.

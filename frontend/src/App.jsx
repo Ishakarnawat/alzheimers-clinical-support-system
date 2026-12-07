@@ -18,6 +18,7 @@ function Protected({ children }) {
 function Navbar() {
   const { user, signOut } = useAuth()
   if (!user) return null
+  const displayName = user.full_name || user.username
   return (
     <div className="navbar">
       <div className="nav-links">
@@ -26,9 +27,19 @@ function Navbar() {
         <Link to="/patients">Patients</Link>
         <Link to="/mri" className="mri-nav-highlight">🧠 MRI Analyzer</Link>
       </div>
-      <div className="nav-user">
-        <span style={{ marginRight: 16 }}>👨‍⚕️ {user.username} ({user.role})</span>
-        <button className="btn btn-secondary" onClick={signOut}>Logout</button>
+      <div className="nav-user" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontWeight: 600, fontSize: 13, color: '#0f172a' }}>
+            👨‍⚕️ {displayName}
+          </div>
+          <div style={{ fontSize: 11, color: '#64748b' }}>
+            {user.doctor_id ? <span style={{ color: '#2563eb', fontWeight: 600 }}>ID: {user.doctor_id}</span> : user.role.toUpperCase()}
+            {user.department ? ` • ${user.department}` : ''}
+          </div>
+        </div>
+        <button className="btn btn-secondary" onClick={signOut} style={{ fontSize: 12, padding: '6px 12px' }}>
+          Logout
+        </button>
       </div>
     </div>
   )
@@ -38,6 +49,13 @@ export default function App() {
   return (
     <>
       <Navbar />
+      <div className="clinical-disclaimer-banner">
+        <span className="disclaimer-badge">RESEARCH PROTOTYPE</span>
+        <span>
+          Clinical Decision Support System — For investigational use only.
+          Algorithmic outputs do not constitute a definitive medical diagnosis and must be interpreted by a qualified clinician.
+        </span>
+      </div>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<Protected><Dashboard /></Protected>} />
